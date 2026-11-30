@@ -8,9 +8,9 @@
 ![Postgres](https://img.shields.io/badge/Ledger-PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
----
+> **Public template.** This is a public re-implementation built as a reusable n8n template. It is not any client's production workflow and contains no client data. No accuracy benchmark is published for it; test it on your own documents.
 
-## Executive Overview
+## What it does
 
 Employee expenses are among the most disliked processes in any company. Receipts get lost, spreadsheets are filled in weeks late, managers rubber-stamp what they can't check, and finance chases everyone at month-end.
 
@@ -42,20 +42,6 @@ This repo targets **employee spend** (T&E, meals, fuel, small purchases), not su
 | Weekend purchase | 🟡 Manager | always |
 | AI confidence below threshold / items don't reconcile | 🟡 Manager | 0.80 |
 | Everything else | ✅ Auto-approve | n/a |
-
-### Business ROI
-
-> Illustrative model for a 200-employee company. Replace the inputs with your own numbers.
-
-| Metric | Spreadsheet + email process | With the assistant |
-|---|---|---|
-| Employee time per expense report | ~20 min / month | ~10 sec per receipt |
-| Finance processing per receipt | ~5 min | Exceptions only |
-| Lost or late receipts | Common | Captured at point of purchase |
-| Policy violations caught | Spot checks | 100% of receipts screened |
-| Month-end expense close | Days of chasing | Report arrives on the 1st |
-
-**Value drivers:** about 60+ employee hours back each month, finance focused on exceptions, fewer out-of-policy reimbursements, and no duplicate claims.
 
 ---
 
@@ -113,13 +99,17 @@ flowchart LR
 │   └── schema.sql                       # employees + expenses tables
 ├── .env.example                         # Credential & policy checklist
 ├── .gitignore
-├── LICENSE
 └── README.md
 ```
 
 ---
 
 ## Setup & n8n Import
+
+**Quick start:** run `db/schema.sql`, register employees, import `workflows/expense_receipt_assistant.json` into n8n, attach the four credentials, edit `Config · Expense Policy`, then activate and send the bot a receipt photo.
+
+<details>
+<summary><b>Full setup, step by step</b></summary>
 
 ### Prerequisites
 
@@ -177,6 +167,8 @@ Set the report recipient in **`Report · Email Finance Pack`**.
 
 Toggle the workflow **Active**. n8n registers the Telegram webhook automatically. Send the bot a receipt photo to test.
 
+</details>
+
 ### Customising
 
 - **Slack / WhatsApp / MS Teams** instead of Telegram: swap the trigger and reply nodes. The policy engine doesn't depend on the channel.
@@ -184,22 +176,22 @@ Toggle the workflow **Active**. n8n registers the Telegram webhook automatically
 - **Payroll / ERP export:** add an HTTP node after the Postgres upsert to push approved expenses to Expensify, SAP Concur, Xero or your payroll provider.
 
 ---
-<!-- 
-## 🎬 2-Minute Client Demo Script
+## Limits
 
-> **Before the call:** phone mirrored on screen with the Telegram bot open, a second Telegram account as "Manager", n8n canvas and a Postgres viewer (or the last report email) in tabs. Have three real receipts ready: (A) a $18 coffee, (B) a $140 team dinner that includes wine, (C) a photo of receipt A again.
+- **Duplicate memory is local to the n8n instance.** Expense keys (employee + merchant + date + total) are kept in n8n workflow static data: saved only for active (production) executions, capped at the last 20,000 keys, and not shared between instances.
+- **Single currency.** Limits are compared to the receipt amount as printed; there is no FX conversion.
+- **Confidence is self-reported by the model.** Low confidence only routes the expense to a manager; it is not a measured accuracy.
+- **Telegram only, photos only.** Receipt images stay in Telegram; the database stores the `file_id`, not a copy.
+- **Approvals expire.** A manager request left unanswered for 72 hours is recorded as `APPROVAL_TIMEOUT`.
+- **Paid API.** Each receipt makes one OpenAI vision call on your own key.
 
-| Time | On screen | What you say |
-|---|---|---|
-| **0:00 – 0:15** | Title → phone screen with Telegram | "Nobody likes expense reports. So what if there weren't any? Your team just takes a photo of the receipt." |
-| **0:15 – 0:35** | Send receipt **A** → reply in ~5 seconds: ✅ approved, merchant, amount, category | "That's it. The AI read the merchant, date, amount and category. It's under policy, so it's approved and filed. The employee is done before they've left the café." |
-| **0:35 – 0:50** | Flip to n8n canvas; click the AI node output, then the Policy node | "Behind the scenes, a vision model extracts a strict, structured record, and a policy engine checks your rules: receipt age, category limits, duplicates and more." |
-| **0:50 – 1:15** | Send receipt **B** → manager phone shows Approve / Reject with flags (*over meals limit*, *contains alcohol*) → tap Approve → employee gets ✅ | "The team dinner is over the $75 meals limit and includes wine. Instead of being silently paid, it goes to the manager with the reasons attached. One tap, approved, and the employee is notified." |
-| **1:15 – 1:30** | Send receipt **C** → ❌ "already submitted" | "Same receipt again, whether by accident or not. It's caught instantly. No duplicate reimbursements." |
-| **1:30 – 1:45** | Show the monthly report email: department and category tables, CSV attachment | "On the first of every month, finance gets this automatically: spend by department and category, plus the line-level CSV for payroll." |
-| **1:45 – 2:00** | Config node → back to phone | "Limits, thresholds and approvers are all configurable, and it works on Slack or Teams too. Shall we pilot it with one department next month?" |
+## Document AI family
 
---- -->
+Three public repos on the same theme, getting a document from inbox to ledger:
+
+- [enterprise-ai-invoice-automation](https://github.com/MuhammadRehanRasool/enterprise-ai-invoice-automation): supplier invoices: Gmail inbox → OCR → LLM extraction → finance controls → Slack approval → Google Sheets ledger (n8n)
+- **ai-expense-receipt-assistant** (this repo): employee receipts: Telegram photo → vision LLM → policy engine → manager approval → PostgreSQL (n8n)
+- [ReceiptLens-OCR-LLM](https://github.com/MuhammadRehanRasool/ReceiptLens-OCR-LLM): notebook experiment: open-weight OCR (PaddleOCR) + LLM (Zephyr-7B) → JSON, zero-shot
 
 ## Security & Privacy
 
